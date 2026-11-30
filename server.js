@@ -93,6 +93,29 @@ function sanitizeWish(row, viewerId) {
 
 await initDb();
 
+const sseClients = new Set();
+
+function broadcastSync(scope = 'all') {
+  const payload = `event: sync\ndata: ${JSON.stringify({ scope, ts: Date.now() })}\n\n`;
+  for (const client of sseClients) {
+    try {
+      client.write(payload);
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}
+
+setInterval(() => {
+  for (const client of sseClients) {
+    try {
+      client.write(': keepalive\n\n');
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}, 25000).unref();
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const pathname = url.pathname;
@@ -101,6 +124,21 @@ const server = http.createServer(async (req, res) => {
   try {
     if (pathname === '/health' && method === 'GET') {
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (pathname === '/api/events' && method === 'GET') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      res.write('event: connected\ndata: {}\n\n');
+      sseClients.add(res);
+      req.on('close', () => {
+        sseClients.delete(res);
+      });
+      return;
     }
 
     // --- API ROUTES ---
@@ -125,6 +163,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const member = await createMember(name, avatar, color);
+      broadcastSync('members');
       return sendJson(res, 201, { member });
     }
 
@@ -171,6 +210,7 @@ const server = http.createServer(async (req, res) => {
         priority,
       });
 
+      broadcastSync('wishes');
       return sendJson(res, 201, { wish: sanitizeWish(row, viewerId) });
     }
 
@@ -211,6 +251,8 @@ const server = http.createServer(async (req, res) => {
         priority,
       });
 
+      broadcastSync('wishes');
+      broadcastSync('wishes');
       return sendJson(res, 200, { wish: sanitizeWish(row, viewerId) });
     }
 
@@ -227,6 +269,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       await deleteWish(wishId);
+      broadcastSync('wishes');
       return sendJson(res, 200, { ok: true });
     }
 
@@ -262,6 +305,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 409, { error: 'Ezt a kívánságot már lefoglalta valaki a családból.' });
       }
 
+      broadcastSync('wishes');
       return sendJson(res, 200, { wish: sanitizeWish(row, viewerId) });
     }
 

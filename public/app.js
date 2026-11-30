@@ -235,7 +235,7 @@ function renderSummary(filtered) {
 
   els.summaryStrip.innerHTML = `
     <span><strong>${total}</strong> kívánság látható · <strong>${available}</strong> még szabad</span>
-    <span class="privacy-note">🔒 A foglalások titkosak: senki nem látja, ki mit foglalt le.</span>
+    <span class="privacy-note">🟢 Élő szinkron · 🔒 A foglalások titkosak</span>
   `;
 }
 
@@ -600,5 +600,49 @@ els.cancelMemberModalBtn.addEventListener('click', closeMemberModal);
 els.closeDeleteModalBtn.addEventListener('click', closeDeleteModal);
 els.cancelDeleteBtn.addEventListener('click', closeDeleteModal);
 
-// Initial load
+// Initial load & live sync
+let syncTimer = null;
+
+async function syncFromServer(scope = 'all') {
+  try {
+    if (scope === 'wishes') {
+      const wishesRes = await api('/api/wishes');
+      state.wishes = wishesRes.wishes || [];
+      renderMemberTabs();
+      renderWishes();
+    } else {
+      await loadData();
+    }
+  } catch {
+    // Silent background sync retry on next event
+  }
+}
+
+function scheduleSync(scope = 'all') {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncFromServer(scope), 120);
+}
+
+function connectLiveSync() {
+  if (!('EventSource' in window)) return;
+  const es = new EventSource('/api/events');
+  es.addEventListener('sync', (event) => {
+    let scope = 'all';
+    try {
+      const data = JSON.parse(event.data || '{}');
+      if (data.scope) scope = data.scope;
+    } catch {
+      // ignore parse errors
+    }
+    scheduleSync(scope);
+  });
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    scheduleSync('all');
+  }
+});
+
 loadData();
+connectLiveSync();
