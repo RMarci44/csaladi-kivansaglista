@@ -1,0 +1,15 @@
+{
+  "name": "csaladi-kivansaglista",
+  "version": "1.0.0",
+  "description": "Családi kívánságlista titkos foglalással",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

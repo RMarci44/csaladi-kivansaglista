@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Családi Kívánságlista — Közös ajándékötletek titkos foglalással</title>
+  <meta name="description" content="Családi kívánságlista, ahol mindenki látja egymás vágyait, és titokban lefoglalhatja az ajándékokat anélkül, hogy látszódna, ki foglalta le." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">🎁</span>
+        <div>
+          <h1 class="brand-title">Családi Kívánságlista</h1>
+          <p class="brand-subtitle">Látjuk egymás kívánságait · A foglalás titkos marad</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="viewer-picker">
+          <label for="current-member-select" class="viewer-label">Ki vagy most?</label>
+          <div class="select-wrap">
+            <select id="current-member-select" aria-label="Aktív családtag kiválasztása"></select>
+          </div>
+          <button id="open-member-modal-btn" class="btn btn-ghost btn-sm" type="button" title="Új családtag hozzáadása">
+            + Családtag
+          </button>
+        </div>
+
+        <button id="open-wish-modal-btn" class="btn btn-primary" type="button">
+          + Új kívánság
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="controls-bar" aria-label="Szűrők és keresés">
+      <div class="member-tabs" id="member-tabs" role="tablist" aria-label="Családtagok szűrése">
+        <!-- JS tölti fel -->
+      </div>
+
+      <div class="secondary-controls">
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input
+            id="search-input"
+            type="search"
+            placeholder="Keresés kívánságra, leírásra..."
+            aria-label="Keresés kívánságok között"
+          />
+        </div>
+
+        <div class="status-filters" role="group" aria-label="Állapot szűrő">
+          <button class="filter-chip active" data-status="all" type="button">Összes</button>
+          <button class="filter-chip" data-status="available" type="button">Még szabad</button>
+          <button class="filter-chip" data-status="reserved" type="button">Lefoglalva</button>
+          <button class="filter-chip" data-status="mine-reserved" type="button">Általam lefoglalva</button>
+        </div>
+
+        <label class="surprise-toggle" title="Ha bekapcsolod, a saját kívánságaidnál nem látszik, hogy lefoglalták-e őket.">
+          <input id="surprise-mode-toggle" type="checkbox" />
+          <span class="toggle-track" aria-hidden="true"></span>
+          <span class="toggle-label">Meglepetés mód</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="summary-strip" id="summary-strip" aria-live="polite">
+      <!-- JS tölti fel -->
+    </section>
+
+    <section class="wishes-grid" id="wishes-grid" aria-label="Kívánságok listája">
+      <!-- JS tölti fel -->
+    </section>
+  </main>
+
+  <!-- Kívánság hozzáadása / szerkesztése modal -->
+  <div class="modal-backdrop" id="wish-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="wish-modal-title">
+      <div class="modal-header">
+        <h2 id="wish-modal-title">Új kívánság hozzáadása</h2>
+        <button class="icon-btn" id="close-wish-modal-btn" type="button" aria-label="Bezárás">✕</button>
+      </div>
+
+      <form id="wish-form" class="modal-form">
+        <input type="hidden" id="wish-id-input" />
+
+        <div class="form-group">
+          <label for="wish-title-input">Mit szeretnél? *</label>
+          <input id="wish-title-input" type="text" required maxlength="120" placeholder="pl. Puha kötött takaró, Társasjáték..." />
+        </div>
+
+        <div class="form-group">
+          <label for="wish-desc-input">Részletek, méret, szín (opcionális)</label>
+          <textarea id="wish-desc-input" rows="3" maxlength="500" placeholder="pl. Bézs színben, M-es méret, vagy bármi ami segít a választásban"></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="wish-price-input">Kb. ár (opcionális)</label>
+            <input id="wish-price-input" type="text" maxlength="40" placeholder="pl. ~8 000 Ft" />
+          </div>
+
+          <div class="form-group">
+            <label for="wish-occasion-input">Alkalom</label>
+            <select id="wish-occasion-input">
+              <option value="Karácsony">🎄 Karácsony</option>
+              <option value="Születésnap">🎂 Születésnap</option>
+              <option value="Névnap">💐 Névnap</option>
+              <option value="Általános">✨ Általános</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="wish-priority-input">Mennyire vágysz rá?</label>
+            <select id="wish-priority-input">
+              <option value="nagyon">❤️ Nagyon vágyom rá</option>
+              <option value="normál" selected>👍 Jó lenne</option>
+              <option value="apróság">🌿 Apróság / ötlet</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="wish-url-input">Webshop link (opcionális)</label>
+            <input id="wish-url-input" type="url" placeholder="https://..." />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="cancel-wish-modal-btn">Mégse</button>
+          <button type="submit" class="btn btn-primary" id="save-wish-btn">Mentés</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Új családtag modal -->
+  <div class="modal-backdrop" id="member-modal" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="member-modal-title">
+      <div class="modal-header">
+        <h2 id="member-modal-title">Új családtag hozzáadása</h2>
+        <button class="icon-btn" id="close-member-modal-btn" type="button" aria-label="Bezárás">✕</button>
+      </div>
+
+      <form id="member-form" class="modal-form">
+        <div class="form-group">
+          <label for="member-name-input">Név / Becenév *</label>
+          <input id="member-name-input" type="text" required maxlength="40" placeholder="pl. Mama, Peti, Eszti..." />
+        </div>
+
+        <div class="form-group">
+          <label>Válassz ikont</label>
+          <div class="avatar-picker" id="avatar-picker">
+            <button type="button" class="avatar-option active" data-avatar="🎁">🎁</button>
+            <button type="button" class="avatar-option" data-avatar="🌷">🌷</button>
+            <button type="button" class="avatar-option" data-avatar="☕">☕</button>
+            <button type="button" class="avatar-option" data-avatar="🎨">🎨</button>
+            <button type="button" class="avatar-option" data-avatar="🎧">🎧</button>
+            <button type="button" class="avatar-option" data-avatar="📚">📚</button>
+            <button type="button" class="avatar-option" data-avatar="🧸">🧸</button>
+            <button type="button" class="avatar-option" data-avatar="⚽">⚽</button>
+            <button type="button" class="avatar-option" data-avatar="🌿">🌿</button>
+            <button type="button" class="avatar-option" data-avatar="🍰">🍰</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Szín</label>
+          <div class="color-picker" id="color-picker">
+            <button type="button" class="color-option active" data-color="#C85A32" style="--swatch:#C85A32" aria-label="Terrakotta"></button>
+            <button type="button" class="color-option" data-color="#3B6E8C" style="--swatch:#3B6E8C" aria-label="Tengerkék"></button>
+            <button type="button" class="color-option" data-color="#3A7D5C" style="--swatch:#3A7D5C" aria-label="Zsályazöld"></button>
+            <button type="button" class="color-option" data-color="#7A5C9E" style="--swatch:#7A5C9E" aria-label="Levendula"></button>
+            <button type="button" class="color-option" data-color="#B87A1E" style="--swatch:#B87A1E" aria-label="Aranybarna"></button>
+            <button type="button" class="color-option" data-color="#A64D69" style="--swatch:#A64D69" aria-label="Málna"></button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="cancel-member-modal-btn">Mégse</button>
+          <button type="submit" class="btn btn-primary">Hozzáadás</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
