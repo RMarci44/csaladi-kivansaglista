@@ -77,92 +77,36 @@ export async function initDb() {
   }
 
   await seedIfEmpty();
+  await migrateOldDemoSeed();
 }
 
 async function seedIfEmpty() {
   const members = await getMembers();
   if (members.length > 0) return;
 
-  const anya = await createMember('Anya', '🌷', '#C85A32');
-  const apa = await createMember('Apa', '☕', '#3B6E8C');
-  const lili = await createMember('Lili', '🎨', '#7A5C9E');
-  const bence = await createMember('Bence', '🎧', '#3A7D5C');
+  await createMember('Marci', '🎸', '#3B6E8C');
+  await createMember('Dani', '🎮', '#3A7D5C');
+  await createMember('Anikó', '🌷', '#C85A32');
+  await createMember('Csenge', '✨', '#7A5C9E');
+}
 
-  await createWish({
-    memberId: anya.id,
-    title: 'Kerámia teáskanna szett',
-    description: 'Bézs vagy zsályazöld színben, 2-4 személyes méretben.',
-    url: '',
-    price: '~12 000 Ft',
-    occasion: 'Karácsony',
-    priority: 'nagyon',
-    reservedBy: apa.id,
-  });
-  await createWish({
-    memberId: anya.id,
-    title: 'Puha kötött takaró',
-    description: 'Krémfehér vagy meleg szürke, kanapéra olvasáshoz.',
-    url: '',
-    price: '~9 500 Ft',
-    occasion: 'Karácsony',
-    priority: 'normál',
-  });
-  await createWish({
-    memberId: apa.id,
-    title: 'Kávédaráló (kézi vagy elektromos)',
-    description: 'Kotyogóshoz és filterkávéhoz is jó legyen, állítható őrlési finomsággal.',
-    url: '',
-    price: '~18 000 Ft',
-    occasion: 'Karácsony',
-    priority: 'nagyon',
-  });
-  await createWish({
-    memberId: apa.id,
-    title: 'Meleg gyapjú túrazokni (43-as)',
-    description: '2-3 pár sötétkék vagy szürke színben.',
-    url: '',
-    price: '~5 000 Ft',
-    occasion: 'Születésnap',
-    priority: 'apróság',
-    reservedBy: bence.id,
-  });
-  await createWish({
-    memberId: lili.id,
-    title: 'Akvarell festékkészlet (24 szín)',
-    description: 'Fém dobozos, utazáshoz is kényelmes.',
-    url: '',
-    price: '~11 000 Ft',
-    occasion: 'Karácsony',
-    priority: 'nagyon',
-  });
-  await createWish({
-    memberId: lili.id,
-    title: 'Vászonkötéses vázlatfüzet (A4)',
-    description: 'Vastagabb, 200g+ papírral, hogy ne üssön át a festék.',
-    url: '',
-    price: '~4 500 Ft',
-    occasion: 'Általános',
-    priority: 'normál',
-  });
-  await createWish({
-    memberId: bence.id,
-    title: 'Vezeték nélküli fülhallgató tok',
-    description: 'Sötétzöld vagy fekete szilikon védőtok karabinerrel.',
-    url: '',
-    price: '~3 500 Ft',
-    occasion: 'Karácsony',
-    priority: 'apróság',
-  });
-  await createWish({
-    memberId: bence.id,
-    title: 'Társasjáték: Fedőnevek',
-    description: 'Magyar nyelvű kiadás, családi estékre.',
-    url: '',
-    price: '~7 500 Ft',
-    occasion: 'Karácsony',
-    priority: 'normál',
-    reservedBy: lili.id,
-  });
+async function migrateOldDemoSeed() {
+  const members = await getMembers();
+  const names = members.map((m) => m.name).sort();
+  const oldDemoNames = ['Anya', 'Apa', 'Bence', 'Lili'];
+  const isExactOldDemo =
+    names.length === oldDemoNames.length &&
+    names.every((name, idx) => name === oldDemoNames[idx]);
+
+  if (!isExactOldDemo) return;
+
+  if (usePostgres) {
+    await pool.query('TRUNCATE TABLE wishes, members RESTART IDENTITY CASCADE');
+  } else {
+    sqlite.exec('DELETE FROM wishes; DELETE FROM members;');
+  }
+
+  await seedIfEmpty();
 }
 
 export async function getMembers() {

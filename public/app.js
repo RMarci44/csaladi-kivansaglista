@@ -9,10 +9,12 @@ const state = {
   statusFilter: 'all', // 'all' | 'available' | 'reserved' | 'mine-reserved'
   searchQuery: '',
   surpriseMode: localStorage.getItem(STORAGE_SURPRISE_KEY) === 'true',
+  pendingDeleteWishId: null,
 };
 
 const els = {
   currentMemberSelect: document.getElementById('current-member-select'),
+  heroBanner: document.getElementById('hero-banner'),
   memberTabs: document.getElementById('member-tabs'),
   searchInput: document.getElementById('search-input'),
   statusFilterBtns: document.querySelectorAll('.filter-chip'),
@@ -44,6 +46,13 @@ const els = {
   openMemberModalBtn: document.getElementById('open-member-modal-btn'),
   closeMemberModalBtn: document.getElementById('close-member-modal-btn'),
   cancelMemberModalBtn: document.getElementById('cancel-member-modal-btn'),
+
+  // Delete confirmation modal
+  confirmDeleteModal: document.getElementById('confirm-delete-modal'),
+  confirmDeleteText: document.getElementById('confirm-delete-text'),
+  closeDeleteModalBtn: document.getElementById('close-delete-modal-btn'),
+  cancelDeleteBtn: document.getElementById('cancel-delete-btn'),
+  confirmDeleteBtn: document.getElementById('confirm-delete-btn'),
 
   toastContainer: document.getElementById('toast-container'),
 };
@@ -94,13 +103,11 @@ async function loadData() {
     state.members = membersRes.members || [];
     state.wishes = wishesRes.wishes || [];
 
-    // Ensure currentMemberId is valid
     if (!state.members.some((m) => m.id === state.currentMemberId)) {
       state.currentMemberId = state.members[0]?.id ?? null;
       if (state.currentMemberId) {
         localStorage.setItem(STORAGE_MEMBER_KEY, String(state.currentMemberId));
       }
-      // Reload wishes with the valid X-Member-Id so reserved_by_me is accurate
       const refreshed = await api('/api/wishes');
       state.wishes = refreshed.wishes || [];
     }
@@ -109,6 +116,36 @@ async function loadData() {
   } catch (err) {
     showToast(err.message, true);
   }
+}
+
+function renderHeroBanner() {
+  const me = state.members.find((m) => m.id === state.currentMemberId);
+  const totalCount = state.wishes.length;
+  const availableCount = state.wishes.filter((w) => {
+    if (w.member_id === state.currentMemberId && state.surpriseMode) return true;
+    return !w.is_reserved;
+  }).length;
+  const myReservedCount = state.wishes.filter((w) => w.reserved_by_me).length;
+
+  if (!me) {
+    els.heroBanner.innerHTML = '';
+    return;
+  }
+
+  els.heroBanner.innerHTML = `
+    <div class="hero-greeting">
+      <div class="hero-avatar" style="background-color: ${escapeHtml(me.color)}">${escapeHtml(me.avatar)}</div>
+      <div>
+        <h2 class="hero-title">Szia, ${escapeHtml(me.name)}!</h2>
+        <p class="hero-subtitle">Írd fel, minek örülnél, vagy foglalj le titokban mások kívánságai közül.</p>
+      </div>
+    </div>
+    <div class="hero-stats">
+      <span class="stat-pill">🎁 <strong>${totalCount}</strong> kívánság</span>
+      <span class="stat-pill">✨ <strong>${availableCount}</strong> szabad</span>
+      <span class="stat-pill">🤫 <strong>${myReservedCount}</strong> lefoglaltam</span>
+    </div>
+  `;
 }
 
 function renderMemberSelect() {
@@ -133,7 +170,8 @@ function renderMemberTabs() {
       const count = state.wishes.filter((w) => w.member_id === m.id).length;
       const isMe = m.id === state.currentMemberId;
       return `<button class="member-tab ${state.selectedTabMemberId === m.id ? 'active' : ''}" data-member="${m.id}" role="tab" type="button">
-        <span>${escapeHtml(m.avatar)} ${escapeHtml(m.name)}${isMe ? ' (Én)' : ''}</span>
+        <span class="tab-avatar" style="--tab-color: ${escapeHtml(m.color)}">${escapeHtml(m.avatar)}</span>
+        <span>${escapeHtml(m.name)}${isMe ? ' (Te)' : ''}</span>
         <span class="tab-count">${count}</span>
       </button>`;
     }),
@@ -203,15 +241,23 @@ function renderSummary(filtered) {
 
 function renderWishes() {
   const filtered = getFilteredWishes();
+  renderHeroBanner();
   renderSummary(filtered);
 
   if (filtered.length === 0) {
+    const isCompletelyEmpty = state.wishes.length === 0;
     els.wishesGrid.innerHTML = `
       <div class="empty-state">
-        <div class="empty-state-icon">🎁</div>
-        <h3>Nincs találat ebben a nézetben</h3>
-        <p>Próbáld meg módosítani a szűrőket, vagy adj hozzá egy új kívánságot!</p>
-        <button class="btn btn-primary" type="button" id="empty-add-wish-btn">+ Új kívánság</button>
+        <div class="empty-state-icon">${isCompletelyEmpty ? '🎄' : '🔍'}</div>
+        <h3>${isCompletelyEmpty ? 'Még üres a családi kívánságlista' : 'Nincs találat ebben a nézetben'}</h3>
+        <p>${
+          isCompletelyEmpty
+            ? 'Adjátok hozzá az első ajándékötleteket, hogy Marci, Dani, Anikó és Csenge lássák, minek örülnétek!'
+            : 'Próbáld meg módosítani a szűrőket, vagy adj hozzá egy új kívánságot!'
+        }</p>
+        <button class="btn btn-primary" type="button" id="empty-add-wish-btn">
+          ${isCompletelyEmpty ? '✨ Első kívánság hozzáadása' : '+ Új kívánság'}
+        </button>
       </div>
     `;
     const emptyBtn = document.getElementById('empty-add-wish-btn');
@@ -262,7 +308,9 @@ function renderWishes() {
       }
 
       return `
-        <article class="wish-card ${!hideStatus && w.is_reserved ? 'is-reserved' : ''}">
+        <article class="wish-card ${!hideStatus && w.is_reserved ? 'is-reserved' : ''}" style="--member-color: ${escapeHtml(
+          w.member_color
+        )}">
           <div>
             <div class="card-top">
               <div class="owner-badge">
@@ -284,7 +332,7 @@ function renderWishes() {
             </div>
           </div>
 
-          <div class="card-footer">
+          <footer class="card-footer">
             <div class="card-links">
               ${
                 w.url
@@ -293,7 +341,7 @@ function renderWishes() {
               }
             </div>
             ${actionHtml}
-          </div>
+          </footer>
         </article>
       `;
     })
@@ -307,7 +355,7 @@ function renderAll() {
   renderWishes();
 }
 
-// --- Modals ---
+// --- Native Dialog Modals ---
 function openWishModal(wish = null) {
   if (!state.currentMemberId) {
     showToast('Előbb adj hozzá vagy válassz ki egy családtagot!', true);
@@ -331,22 +379,48 @@ function openWishModal(wish = null) {
     els.wishPriorityInput.value = 'normál';
   }
 
-  els.wishModal.hidden = false;
-  els.wishTitleInput.focus();
+  els.wishModal.showModal();
 }
 
 function closeWishModal() {
-  els.wishModal.hidden = true;
+  if (els.wishModal.open) els.wishModal.close();
 }
 
 function openMemberModal() {
   els.memberForm.reset();
-  els.memberModal.hidden = false;
-  els.memberNameInput.focus();
+  els.memberModal.showModal();
 }
 
 function closeMemberModal() {
-  els.memberModal.hidden = true;
+  if (els.memberModal.open) els.memberModal.close();
+}
+
+function openDeleteModal(wish) {
+  state.pendingDeleteWishId = wish.id;
+  els.confirmDeleteText.textContent = `Biztosan törlöd ezt a kívánságot: „${wish.title}”?`;
+  els.confirmDeleteModal.showModal();
+}
+
+function closeDeleteModal() {
+  state.pendingDeleteWishId = null;
+  if (els.confirmDeleteModal.open) els.confirmDeleteModal.close();
+}
+
+// Light-dismiss fallback for browsers without <dialog closedby="any"> (e.g. Safari)
+if (!('closedBy' in HTMLDialogElement.prototype)) {
+  const outside = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (e) => {
+      pressedOutside = outside(e, dialog);
+    });
+    dialog.addEventListener('pointerup', (e) => {
+      if (pressedOutside && outside(e, dialog)) dialog.close();
+    });
+  }
 }
 
 // --- Event Listeners ---
@@ -412,16 +486,22 @@ els.wishesGrid.addEventListener('click', async (e) => {
   } else if (action === 'edit') {
     openWishModal(wish);
   } else if (action === 'delete') {
-    if (!confirm(`Biztosan törlöd ezt a kívánságot: "${wish.title}"?`)) return;
-    try {
-      await api(`/api/wishes/${wishId}`, { method: 'DELETE' });
-      state.wishes = state.wishes.filter((w) => w.id !== wishId);
-      renderMemberTabs();
-      renderWishes();
-      showToast('Kívánság törölve.');
-    } catch (err) {
-      showToast(err.message, true);
-    }
+    openDeleteModal(wish);
+  }
+});
+
+els.confirmDeleteBtn.addEventListener('click', async () => {
+  const wishId = state.pendingDeleteWishId;
+  if (!wishId) return;
+  try {
+    await api(`/api/wishes/${wishId}`, { method: 'DELETE' });
+    state.wishes = state.wishes.filter((w) => w.id !== wishId);
+    closeDeleteModal();
+    renderMemberTabs();
+    renderWishes();
+    showToast('Kívánság törölve.');
+  } catch (err) {
+    showToast(err.message, true);
   }
 });
 
@@ -512,23 +592,13 @@ els.memberForm.addEventListener('submit', async (e) => {
 els.openWishModalBtn.addEventListener('click', () => openWishModal());
 els.closeWishModalBtn.addEventListener('click', closeWishModal);
 els.cancelWishModalBtn.addEventListener('click', closeWishModal);
-els.wishModal.addEventListener('click', (e) => {
-  if (e.target === els.wishModal) closeWishModal();
-});
 
 els.openMemberModalBtn.addEventListener('click', openMemberModal);
 els.closeMemberModalBtn.addEventListener('click', closeMemberModal);
 els.cancelMemberModalBtn.addEventListener('click', closeMemberModal);
-els.memberModal.addEventListener('click', (e) => {
-  if (e.target === els.memberModal) closeMemberModal();
-});
 
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    closeWishModal();
-    closeMemberModal();
-  }
-});
+els.closeDeleteModalBtn.addEventListener('click', closeDeleteModal);
+els.cancelDeleteBtn.addEventListener('click', closeDeleteModal);
 
 // Initial load
 loadData();
